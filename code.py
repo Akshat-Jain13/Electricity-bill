@@ -1,131 +1,151 @@
-CODING	
-	def menu():
-       c='y'
-       while(c=='y' or c=='Y'):
-      print("===============================================================")
-        print("\t\t\t\t MENU")
-  print("===============================================================")
-        print("1.Add Record")
-        print("2.Update Status")
-        print("3.Delete Record")
-        print("4.Display Table")
-        print("5.Generate Bill")
-        print("6.Exit")
-        print("===============================================================")
-        choice=int(input("Enter your choice:"))
-        if choice==1:
-              adddata()
-        elif choice==2:
-              updatedata()
-        elif choice==3:
-              deldata()
-        elif choice==4:
-              fetchdata()
-        elif choice==5:
-               bill()
-        elif choice==6:
-                print("THANK YOU")
-                break
-        else:
-              print("Wrong input")
-        print("------------------------------------------------------------------------------------------------")      
-        c= input("Do you want to continue or not(Y/N):")
-def bill():
-     import mysql.connector
-     db=mysql.connector.connect(host="localhost",user ="root", password="root",
-                                         database="jns")
-     cursor =db.cursor()
-     try:
-                   no=int(input("Enter IVRS number:"))
-                   print("----------------------------------------------------------------------------------------")
-                   Q1="select IVRS from EB where IVRS={}".format(no)
-                   cursor=db.cursor()
-                   cursor.execute(Q1)
-                   results=cursor.fetchall()
-                   for x in results:
-                     print("IVRS Number:",x)
-                   Q2="select CNAME from EB where IVRS={}".format(no)
-                   cursor=db.cursor()
-                   cursor.execute(Q2)
-                   results=cursor.fetchall()
-                   for x in results:
-                     print("Customer Name:",x)
-                   Q3="select PINCODE from EB where IVRS={}".format(no)
-                   cursor=db.cursor()
-                   cursor.execute(Q3)
-                   results=cursor.fetchall()
-                   for x in results:
-                     print("Pincode:",x)
-                   Q4="select LATESTREADING from EB where IVRS={}".format(no)
-                   cursor=db.cursor()
-                   cursor.execute(Q4)
-                   results=cursor.fetchall()
-                   for x in results:
-                     print("Reading:",x)
-                   Q5="select AMOUNT from EB where IVRS={}".format(no)
-                   cursor=db.cursor()
-                   cursor.execute(Q5)
-                   results=cursor.fetchall()
-                   for x in results:
-                     print("Bill Amount:",x)
-                   Q6="select STATUS from EB where IVRS={}".format(no)
-                   cursor=db.cursor()
-                   cursor.execute(Q6)
-                   results=cursor.fetchall()
-                   for x in results:
-                     print("Status:",x)  
-                   print("----------------------------------------------------------------------------------------")                                  
-     except:
-                  print("Error: Not in database")
-def fetchdata():
-     import mysql.connector
-     db=mysql.connector.connect(host="localhost",user ="root", password="root",
-                                         database="jns")
-     cursor =db.cursor()
-     try:     
-                   cursor=db.cursor()
-                   cursor.execute("select * from EB")
-                   results=cursor.fetchall()
-                   for x in results:
-                     print(x)
-     except:
-                  print("Error:Unable to fetch data")                     
-def adddata():       
-        import mysql.connector
-        db=mysql.connector.connect(host="localhost",user ="root", password="root",
-                                         database="jns")
-        cursor =db.cursor()
-        no=int(input("Enter IVRS number:"))
-        n=input("Enter Customer Name:")
-        p=float(input("Enter Pincode:"))
-        m=float(input("Enter Latest reading:"))
-        o=int(input("Enter Amount:"))
-        q=input("Status:")
-        query1="Insert into EB values({},'{}',{},{},{},'{}')".format(no,n,p,m,o,q)
-        cursor.execute(query1)
+"""Command-line electricity customer and bill manager."""
+
+import os
+from decimal import Decimal, InvalidOperation
+
+import mysql.connector
+from dotenv import load_dotenv
+
+load_dotenv()
+
+
+def connect():
+    required = ("DB_HOST", "DB_USER", "DB_PASSWORD", "DB_NAME")
+    missing = [key for key in required if not os.getenv(key)]
+    if missing:
+        raise RuntimeError("Set these database variables in .env: " + ", ".join(missing))
+    return mysql.connector.connect(
+        host=os.environ["DB_HOST"],
+        user=os.environ["DB_USER"],
+        password=os.environ["DB_PASSWORD"],
+        database=os.environ["DB_NAME"],
+    )
+
+
+def read_int(prompt, minimum=None):
+    while True:
+        try:
+            value = int(input(prompt))
+            if minimum is not None and value < minimum:
+                raise ValueError
+            return value
+        except ValueError:
+            print("Enter a valid whole number.")
+
+
+def read_decimal(prompt, minimum=None):
+    while True:
+        try:
+            value = Decimal(input(prompt))
+            if not value.is_finite() or (minimum is not None and value < minimum):
+                raise InvalidOperation
+            return value
+        except (InvalidOperation, ValueError):
+            print("Enter a valid number.")
+
+
+def add_record():
+    values = (
+        read_int("IVRS number: ", 1),
+        input("Customer name: ").strip(),
+        read_int("Pincode: ", 1),
+        read_decimal("Latest reading: ", Decimal("0")),
+        read_decimal("Bill amount: ", Decimal("0")),
+        input("Status (PAID/UNPAID): ").strip().upper(),
+    )
+    if not values[1] or values[5] not in ("PAID", "UNPAID"):
+        print("Name is required and status must be PAID or UNPAID.")
+        return
+    with connect() as db:
+        cursor = db.cursor()
+        cursor.execute(
+            "INSERT INTO EB (IVRS, CNAME, PINCODE, LATESTREADING, AMOUNT, STATUS) "
+            "VALUES (%s, %s, %s, %s, %s, %s)",
+            values,
+        )
         db.commit()
-        print("Record added!!!")
-def updatedata():
-    import mysql.connector
-    try:
-           db=mysql.connector.connect(host="localhost",user ="root", password="root",
-                                         database="jns")
-           cursor =db.cursor()
-           no=int(input("Enter IVRS number:"))
-           query2= "update EB set STATUS='PAID' where IVRS={}".format(no)
-           cursor.execute(query2)
-           print("Record updated!!!")
-           db.commit()
-    except Exception as e:
-              print(e)
-def deldata():
-    import mysql.connector
-    db=mysql.connector.connect(host="localhost",user ="root", password="root",
-                                         database="jns")
-    cursor =db.cursor()
-    no=int(input("Enter IVRS number which is to be deleted:"))
-    query3= "delete from EB where IVRS={}".format(no)
-    cursor.execute(query3)
-    print("Record deleted!!!")
-    db.commit()
-menu()
+    print("Record added.")
+
+
+def list_records():
+    with connect() as db:
+        cursor = db.cursor()
+        cursor.execute("SELECT IVRS, CNAME, PINCODE, LATESTREADING, AMOUNT, STATUS FROM EB ORDER BY IVRS")
+        rows = cursor.fetchall()
+    if not rows:
+        print("No records found.")
+        return
+    for row in rows:
+        print(" | ".join(str(value) for value in row))
+
+
+def update_status():
+    ivrs = read_int("IVRS number: ", 1)
+    status = input("New status (PAID/UNPAID): ").strip().upper()
+    if status not in ("PAID", "UNPAID"):
+        print("Status must be PAID or UNPAID.")
+        return
+    with connect() as db:
+        cursor = db.cursor()
+        cursor.execute("UPDATE EB SET STATUS = %s WHERE IVRS = %s", (status, ivrs))
+        db.commit()
+        changed = cursor.rowcount
+    print("Record updated." if changed else "IVRS number not found.")
+
+
+def delete_record():
+    ivrs = read_int("IVRS number to delete: ", 1)
+    with connect() as db:
+        cursor = db.cursor()
+        cursor.execute("DELETE FROM EB WHERE IVRS = %s", (ivrs,))
+        db.commit()
+        changed = cursor.rowcount
+    print("Record deleted." if changed else "IVRS number not found.")
+
+
+def generate_bill():
+    ivrs = read_int("IVRS number: ", 1)
+    with connect() as db:
+        cursor = db.cursor(dictionary=True)
+        cursor.execute(
+            "SELECT IVRS, CNAME, PINCODE, LATESTREADING, AMOUNT, STATUS FROM EB WHERE IVRS = %s",
+            (ivrs,),
+        )
+        record = cursor.fetchone()
+    if record is None:
+        print("IVRS number not found.")
+        return
+    for key, value in record.items():
+        print(f"{key}: {value}")
+
+
+def menu():
+    actions = {
+        "1": add_record,
+        "2": update_status,
+        "3": delete_record,
+        "4": list_records,
+        "5": generate_bill,
+    }
+    while True:
+        print("\n=== Electricity Bill Manager ===")
+        print("1. Add record\n2. Update payment status\n3. Delete record")
+        print("4. Display records\n5. Generate bill\n6. Exit")
+        choice = input("Choose an option: ").strip()
+        if choice == "6":
+            print("Goodbye.")
+            return
+        action = actions.get(choice)
+        if action is None:
+            print("Choose an option from 1 to 6.")
+            continue
+        try:
+            action()
+        except mysql.connector.Error as exc:
+            print(f"Database error: {exc}")
+        except RuntimeError as exc:
+            print(exc)
+
+
+if __name__ == "__main__":
+    menu()
